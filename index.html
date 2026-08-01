@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="My Recipe">
+<meta name="theme-color" content="#e8672c">
+<title>My Recipe - 自分だけのレシピ帳</title>
+<style>
+  :root{
+    --bg: #fbf6ef;
+    --card: #ffffff;
+    --accent: #e8672c;
+    --accent-dark: #c94f1a;
+    --accent-light: #fdece1;
+    --text: #3a2e26;
+    --text-sub: #8a7b6f;
+    --border: #ece2d6;
+    --danger: #d1453b;
+    --shadow: 0 2px 10px rgba(60, 40, 20, 0.08);
+  }
+  *{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html,body{ height:100%; }
+  body{
+    margin:0;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  header.appbar{
+    position: sticky; top:0; z-index: 20;
+    background: var(--accent);
+    color: #fff;
+    padding: calc(env(safe-area-inset-top) + 14px) 16px 14px;
+    display:flex; align-items:center; justify-content:space-between;
+    box-shadow: var(--shadow);
+  }
+  header.appbar h1{
+    font-size: 18px; margin:0; font-weight:700; letter-spacing:.02em;
+    display:flex; align-items:center; gap:8px;
+  }
+  header.appbar h1 span.emoji{ font-size:20px; }
+  .icon-btn{
+    background: rgba(255,255,255,0.18);
+    border:none; color:#fff; border-radius:10px;
+    width:38px; height:38px; display:flex; align-items:center; justify-content:center;
+    font-size:18px; cursor:pointer;
+  }
+  .icon-btn:active{ background: rgba(255,255,255,0.32); }
+
+  nav.tabbar{
+    position: sticky; top: calc(56px + env(safe-area-inset-top));
+    z-index: 19;
+    display:flex; gap:8px;
+    padding:10px 12px;
+    overflow-x:auto;
+    background: var(--bg);
+    border-bottom:1px solid var(--border);
+    scrollbar-width:none;
+  }
+  nav.tabbar::-webkit-scrollbar{ display:none; }
+  .tab-chip{
+    flex: 0 0 auto;
+    padding:9px 18px;
+    border-radius: 999px;
+    background: var(--card);
+    border:1px solid var(--border);
+    color: var(--text-sub);
+    font-size:14.5px;
+    font-weight:600;
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  .tab-chip.active{
+    background: var(--accent);
+    color:#fff;
+    border-color: var(--accent);
+  }
+  .tab-chip.manage-chip{
+    background: var(--accent-light);
+    color: var(--accent-dark);
+    border-color: var(--accent-light);
+  }
+
+  main{ padding: 14px 14px 100px; max-width: 640px; margin:0 auto; }
+
+  .empty-state{
+    text-align:center;
+    color: var(--text-sub);
+    padding: 60px 20px;
+    font-size:14.5px;
+    line-height:1.8;
+  }
+  .empty-state .big{ font-size:40px; display:block; margin-bottom:10px; }
+
+  .dish-grid{ display:flex; flex-direction:column; gap:10px; }
+  .dish-card{
+    background: var(--card);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:14px 16px;
+    display:flex; align-items:center; justify-content:space-between;
+    box-shadow: var(--shadow);
+    cursor:pointer;
+  }
+  .dish-card:active{ transform: scale(0.99); }
+  .dish-card .dish-name{ font-size:16px; font-weight:700; }
+  .dish-card .dish-meta{ font-size:12.5px; color: var(--text-sub); margin-top:4px; }
+  .dish-card .chevron{ color: var(--text-sub); font-size:18px; }
+
+  .fab{
+    position: fixed;
+    right: 20px;
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    width:56px; height:56px;
+    border-radius:50%;
+    background: var(--accent);
+    color:#fff;
+    border:none;
+    font-size:28px;
+    box-shadow: 0 6px 16px rgba(232,103,44,0.45);
+    cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    z-index: 25;
+  }
+  .fab:active{ background: var(--accent-dark); }
+
+  /* Modal */
+  .modal-overlay{
+    position: fixed; inset:0; background: rgba(30,20,10,0.42);
+    display:none; align-items:flex-end; justify-content:center;
+    z-index: 50;
+  }
+  .modal-overlay.open{ display:flex; }
+  .modal-sheet{
+    background: var(--bg);
+    width:100%; max-width:640px;
+    max-height: 92vh;
+    border-radius: 20px 20px 0 0;
+    display:flex; flex-direction:column;
+    animation: slideUp .22s ease-out;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  @keyframes slideUp{ from{ transform: translateY(24px); opacity:0; } to{ transform:translateY(0); opacity:1; } }
+  .modal-header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 16px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .modal-header h2{ font-size:17px; margin:0; }
+  .modal-body{ padding:14px 16px 20px; overflow-y:auto; }
+  .modal-footer{
+    padding:12px 16px; display:flex; gap:10px;
+    border-top:1px solid var(--border);
+  }
+
+  label.field-label{
+    display:block; font-size:12.5px; font-weight:700; color: var(--text-sub);
+    margin: 16px 0 6px;
+  }
+  label.field-label:first-child{ margin-top:0; }
+  input[type=text], textarea{
+    width:100%;
+    border:1px solid var(--border);
+    background:#fff;
+    border-radius:10px;
+    padding:11px 12px;
+    font-size:15px;
+    font-family:inherit;
+    color: var(--text);
+  }
+  input[type=text]:focus, textarea:focus{ outline:2px solid var(--accent); outline-offset:1px; }
+  textarea{ resize:vertical; min-height:44px; }
+
+  .row-flex{ display:flex; gap:8px; align-items:center; }
+  .ing-row{ display:flex; gap:8px; margin-bottom:8px; align-items:center; }
+  .ing-row input.ing-name{ flex: 1.5; }
+  .ing-row input.ing-amount{ flex: 1; }
+  .step-row{ display:flex; gap:8px; margin-bottom:8px; align-items:flex-start; }
+  .step-num{
+    flex:0 0 26px; height:38px; display:flex; align-items:center; justify-content:center;
+    color: var(--accent-dark); font-weight:700; font-size:14px;
+  }
+  .step-row textarea{ flex:1; }
+  .row-remove-btn{
+    flex:0 0 auto;
+    width:34px; height:34px;
+    border-radius:8px;
+    border:1px solid var(--border);
+    background:#fff;
+    color: var(--danger);
+    font-size:16px;
+    cursor:pointer;
+  }
+  .add-row-btn{
+    width:100%;
+    padding:10px;
+    border-radius:10px;
+    border:1.5px dashed var(--accent);
+    background: var(--accent-light);
+    color: var(--accent-dark);
+    font-weight:700;
+    font-size:13.5px;
+    cursor:pointer;
+    margin-top:2px;
+  }
+
+  .btn{
+    flex:1;
+    padding:12px;
+    border-radius:12px;
+    border:none;
+    font-size:15px;
+    font-weight:700;
+    cursor:pointer;
+  }
+  .btn-primary{ background: var(--accent); color:#fff; }
+  .btn-primary:active{ background: var(--accent-dark); }
+  .btn-secondary{ background: var(--card); color: var(--text); border:1px solid var(--border); }
+  .btn-danger{ background:#fff; color: var(--danger); border:1px solid #f0c9c6; flex:0 0 auto; padding:12px 16px; }
+
+  /* Tab manager list */
+  .tabmgr-list{ display:flex; flex-direction:column; gap:8px; }
+  .tabmgr-row{
+    display:flex; align-items:center; gap:8px;
+    background:#fff; border:1px solid var(--border); border-radius:12px; padding:8px 10px;
+  }
+  .tabmgr-row input[type=text]{ flex:1; border:none; background:transparent; padding:8px 4px; font-weight:600; }
+  .tabmgr-row input[type=text]:focus{ outline:none; background: var(--accent-light); border-radius:6px; }
+  .updown-group{ display:flex; flex-direction:column; gap:2px; }
+  .updown-btn{
+    width:28px; height:20px; border:none; background: var(--bg); border-radius:5px;
+    color: var(--text-sub); font-size:11px; cursor:pointer; display:flex; align-items:center; justify-content:center;
+  }
+  .updown-btn:disabled{ opacity:.3; }
+  .tabmgr-del{
+    width:32px; height:32px; border:none; background:transparent; color: var(--danger); font-size:16px; cursor:pointer;
+  }
+  .add-tab-row{ display:flex; gap:8px; margin-top:12px; }
+  .add-tab-row input{ flex:1; }
+  .add-tab-row button{ flex:0 0 auto; }
+
+  .hint{ font-size:12px; color: var(--text-sub); margin-top:8px; line-height:1.6; }
+
+  .section-title{ font-size:14px; font-weight:800; color: var(--text); margin:20px 0 8px; display:flex; align-items:center; gap:6px; }
+</style>
+</head>
+<body>
+
+<header class="appbar">
+  <h1><span class="emoji">🍳</span> My Recipe</h1>
+  <button class="icon-btn" id="openTabManagerBtn" title="タブ管理" aria-label="タブ管理">⚙️</button>
+</header>
+
+<nav class="tabbar" id="tabbar"></nav>
+
+<main>
+  <div id="dishListArea"></div>
+</main>
+
+<button class="fab" id="addDishFab" aria-label="料理を追加">＋</button>
+
+<!-- Dish Add/Edit Modal -->
+<div class="modal-overlay" id="dishModalOverlay">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h2 id="dishModalTitle">料理を追加</h2>
+      <button class="icon-btn" style="background:var(--accent-light);color:var(--accent-dark);" id="closeDishModalBtn">✕</button>
+    </div>
+    <div class="modal-body">
+      <label class="field-label">料理名</label>
+      <input type="text" id="dishNameInput" placeholder="例）肉じゃが">
+
+      <div class="section-title">🥕 材料</div>
+      <div id="ingredientsList"></div>
+      <button class="add-row-btn" id="addIngredientBtn">＋ 材料を追加</button>
+
+      <div class="section-title">📝 作り方の手順</div>
+      <div id="stepsList"></div>
+      <button class="add-row-btn" id="addStepBtn">＋ 手順を追加</button>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-danger" id="deleteDishBtn" style="display:none;">削除</button>
+      <button class="btn btn-secondary" id="cancelDishBtn">キャンセル</button>
+      <button class="btn btn-primary" id="saveDishBtn">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Tab Manager Modal -->
+<div class="modal-overlay" id="tabModalOverlay">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h2>タブを管理</h2>
+      <button class="icon-btn" style="background:var(--accent-light);color:var(--accent-dark);" id="closeTabModalBtn">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="tabmgr-list" id="tabmgrList"></div>
+      <div class="add-tab-row">
+        <input type="text" id="newTabNameInput" placeholder="新しいタブ名（例：デザート）">
+        <button class="btn btn-primary" style="flex:0 0 auto; padding:11px 16px;" id="addTabBtn">追加</button>
+      </div>
+      <div class="hint">▲▼ で並び替え、名前欄をタップして直接編集、🗑 で削除できます（最後の1つは削除できません）。</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" id="closeTabModalBtn2">完了</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var STORAGE_KEY = "myRecipeApp.v1";
+
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+
+  function defaultState(){
+    return {
+      activeTabId: "jp",
+      tabs: [
+        { id: "jp", name: "和", dishes: [] },
+        { id: "we", name: "洋", dishes: [] },
+        { id: "ch", name: "中", dishes: [] }
+      ]
+    };
+  }
+
+  function loadState(){
+    try{
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw) return defaultState();
+      var parsed = JSON.parse(raw);
+      if(!parsed || !Array.isArray(parsed.tabs) || parsed.tabs.length === 0) return defaultState();
+      return parsed;
+    }catch(e){
+      console.error("failed to load state", e);
+      return defaultState();
+    }
+  }
+
+  function saveState(){
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }catch(e){
+      console.error("failed to save state", e);
+    }
+  }
+
+  var state = loadState();
+
+  // ---------- helpers ----------
+  function getActiveTab(){
+    return state.tabs.find(function(t){ return t.id === state.activeTabId; }) || state.tabs[0];
+  }
+  function findTab(id){ return state.tabs.find(function(t){ return t.id === id; }); }
+
+  // ---------- DOM refs ----------
+  var tabbarEl = document.getElementById("tabbar");
+  var dishListAreaEl = document.getElementById("dishListArea");
+  var addDishFab = document.getElementById("addDishFab");
+
+  var dishModalOverlay = document.getElementById("dishModalOverlay");
+  var dishModalTitle = document.getElementById("dishModalTitle");
+  var dishNameInput = document.getElementById("dishNameInput");
+  var ingredientsListEl = document.getElementById("ingredientsList");
+  var stepsListEl = document.getElementById("stepsList");
+  var addIngredientBtn = document.getElementById("addIngredientBtn");
+  var addStepBtn = document.getElementById("addStepBtn");
+  var saveDishBtn = document.getElementById("saveDishBtn");
+  var cancelDishBtn = document.getElementById("cancelDishBtn");
+  var closeDishModalBtn = document.getElementById("closeDishModalBtn");
+  var deleteDishBtn = document.getElementById("deleteDishBtn");
+
+  var openTabManagerBtn = document.getElementById("openTabManagerBtn");
+  var tabModalOverlay = document.getElementById("tabModalOverlay");
+  var closeTabModalBtn = document.getElementById("closeTabModalBtn");
+  var closeTabModalBtn2 = document.getElementById("closeTabModalBtn2");
+  var tabmgrListEl = document.getElementById("tabmgrList");
+  var newTabNameInput = document.getElementById("newTabNameInput");
+  var addTabBtn = document.getElementById("addTabBtn");
+
+  var editingDishId = null; // null => adding new
+
+  // ---------- render: tab bar ----------
+  function renderTabbar(){
+    tabbarEl.innerHTML = "";
+    state.tabs.forEach(function(tab){
+      var chip = document.createElement("button");
+      chip.className = "tab-chip" + (tab.id === state.activeTabId ? " active" : "");
+      chip.textContent = tab.name;
+      chip.addEventListener("click", function(){
+        state.activeTabId = tab.id;
+        saveState();
+        renderTabbar();
+        renderDishList();
+      });
+      tabbarEl.appendChild(chip);
+    });
+  }
+
+  // ---------- render: dish list ----------
+  function renderDishList(){
+    var tab = getActiveTab();
+    dishListAreaEl.innerHTML = "";
+    if(!tab || tab.dishes.length === 0){
+      var empty = document.createElement("div");
+      empty.className = "empty-state";
+      empty.innerHTML = '<span class="big">🍽️</span>「' + escapeHtml(tab ? tab.name : "") + '」のタブにはまだ料理がありません。<br>右下の＋から追加しましょう。';
+      dishListAreaEl.appendChild(empty);
+      return;
+    }
+    var grid = document.createElement("div");
+    grid.className = "dish-grid";
+    tab.dishes.forEach(function(dish){
+      var card = document.createElement("div");
+      card.className = "dish-card";
+      var meta = (dish.ingredients ? dish.ingredients.length : 0) + "個の材料 ・ " + (dish.steps ? dish.steps.length : 0) + "手順";
+      card.innerHTML = '<div><div class="dish-name">' + escapeHtml(dish.name || "(名称未設定)") + '</div><div class="dish-meta">' + meta + '</div></div><div class="chevron">›</div>';
+      card.addEventListener("click", function(){ openDishModal(dish.id); });
+      grid.appendChild(card);
+    });
+    dishListAreaEl.appendChild(grid);
+  }
+
+  function escapeHtml(str){
+    return String(str == null ? "" : str).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+
+  // ---------- Dish modal ----------
+  function openDishModal(dishId){
+    editingDishId = dishId || null;
+    var tab = getActiveTab();
+    var dish = dishId ? tab.dishes.find(function(d){ return d.id === dishId; }) : null;
+
+    dishModalTitle.textContent = dish ? "料理を編集" : "料理を追加";
+    dishNameInput.value = dish ? dish.name : "";
+    deleteDishBtn.style.display = dish ? "block" : "none";
+
+    ingredientsListEl.innerHTML = "";
+    var ingredients = dish && dish.ingredients && dish.ingredients.length ? dish.ingredients : [{name:"", amount:""}];
+    ingredients.forEach(function(ing){ addIngredientRow(ing.name, ing.amount); });
+
+    stepsListEl.innerHTML = "";
+    var steps = dish && dish.steps && dish.steps.length ? dish.steps : [""];
+    steps.forEach(function(s){ addStepRow(s); });
+
+    dishModalOverlay.classList.add("open");
+  }
+
+  function closeDishModal(){
+    dishModalOverlay.classList.remove("open");
+    editingDishId = null;
+  }
+
+  function addIngredientRow(name, amount){
+    var row = document.createElement("div");
+    row.className = "ing-row";
+    row.innerHTML =
+      '<input type="text" class="ing-name" placeholder="材料名（例：じゃがいも）" value="' + escapeHtml(name||"") + '">' +
+      '<input type="text" class="ing-amount" placeholder="量（例：2個）" value="' + escapeHtml(amount||"") + '">' +
+      '<button type="button" class="row-remove-btn" aria-label="削除">✕</button>';
+    row.querySelector(".row-remove-btn").addEventListener("click", function(){
+      row.remove();
+    });
+    ingredientsListEl.appendChild(row);
+  }
+
+  function addStepRow(text){
+    var row = document.createElement("div");
+    row.className = "step-row";
+    var num = document.createElement("div");
+    num.className = "step-num";
+    var updateNums = function(){
+      var rows = stepsListEl.querySelectorAll(".step-row .step-num");
+      rows.forEach(function(el, i){ el.textContent = (i+1) + "."; });
+    };
+    row.appendChild(num);
+    var ta = document.createElement("textarea");
+    ta.placeholder = "手順を入力";
+    ta.rows = 2;
+    ta.value = text || "";
+    row.appendChild(ta);
+    var rm = document.createElement("button");
+    rm.type = "button";
+    rm.className = "row-remove-btn";
+    rm.textContent = "✕";
+    rm.addEventListener("click", function(){ row.remove(); updateNums(); });
+    row.appendChild(rm);
+    stepsListEl.appendChild(row);
+    updateNums();
+  }
+
+  addIngredientBtn.addEventListener("click", function(){ addIngredientRow("",""); });
+  addStepBtn.addEventListener("click", function(){ addStepRow(""); });
+
+  cancelDishBtn.addEventListener("click", closeDishModal);
+  closeDishModalBtn.addEventListener("click", closeDishModal);
+  dishModalOverlay.addEventListener("click", function(e){ if(e.target === dishModalOverlay) closeDishModal(); });
+
+  saveDishBtn.addEventListener("click", function(){
+    var name = dishNameInput.value.trim();
+    if(!name){
+      dishNameInput.focus();
+      dishNameInput.style.outline = "2px solid var(--danger)";
+      setTimeout(function(){ dishNameInput.style.outline = ""; }, 1200);
+      return;
+    }
+    var ingredients = [];
+    ingredientsListEl.querySelectorAll(".ing-row").forEach(function(row){
+      var n = row.querySelector(".ing-name").value.trim();
+      var a = row.querySelector(".ing-amount").value.trim();
+      if(n || a) ingredients.push({ name: n, amount: a });
+    });
+    var steps = [];
+    stepsListEl.querySelectorAll(".step-row textarea").forEach(function(ta){
+      var v = ta.value.trim();
+      if(v) steps.push(v);
+    });
+
+    var tab = getActiveTab();
+    if(editingDishId){
+      var dish = tab.dishes.find(function(d){ return d.id === editingDishId; });
+      if(dish){
+        dish.name = name;
+        dish.ingredients = ingredients;
+        dish.steps = steps;
+      }
+    }else{
+      tab.dishes.push({ id: uid(), name: name, ingredients: ingredients, steps: steps });
+    }
+    saveState();
+    renderDishList();
+    closeDishModal();
+  });
+
+  deleteDishBtn.addEventListener("click", function(){
+    if(!editingDishId) return;
+    if(!confirm("この料理を削除しますか？")) return;
+    var tab = getActiveTab();
+    tab.dishes = tab.dishes.filter(function(d){ return d.id !== editingDishId; });
+    saveState();
+    renderDishList();
+    closeDishModal();
+  });
+
+  addDishFab.addEventListener("click", function(){ openDishModal(null); });
+
+  // ---------- Tab manager modal ----------
+  function openTabModal(){
+    renderTabmgrList();
+    tabModalOverlay.classList.add("open");
+  }
+  function closeTabModal(){
+    tabModalOverlay.classList.remove("open");
+    newTabNameInput.value = "";
+  }
+
+  function renderTabmgrList(){
+    tabmgrListEl.innerHTML = "";
+    state.tabs.forEach(function(tab, idx){
+      var row = document.createElement("div");
+      row.className = "tabmgr-row";
+
+      var updown = document.createElement("div");
+      updown.className = "updown-group";
+      var upBtn = document.createElement("button");
+      upBtn.className = "updown-btn";
+      upBtn.textContent = "▲";
+      upBtn.disabled = idx === 0;
+      upBtn.addEventListener("click", function(){ moveTab(idx, idx-1); });
+      var downBtn = document.createElement("button");
+      downBtn.className = "updown-btn";
+      downBtn.textContent = "▼";
+      downBtn.disabled = idx === state.tabs.length - 1;
+      downBtn.addEventListener("click", function(){ moveTab(idx, idx+1); });
+      updown.appendChild(upBtn);
+      updown.appendChild(downBtn);
+      row.appendChild(updown);
+
+      var nameInput = document.createElement("input");
+      nameInput.type = "text";
+      nameInput.value = tab.name;
+      nameInput.addEventListener("input", function(){
+        tab.name = nameInput.value;
+        saveState();
+        renderTabbar();
+      });
+      nameInput.addEventListener("blur", function(){
+        if(!tab.name.trim()){
+          tab.name = "無題";
+          nameInput.value = tab.name;
+          saveState();
+          renderTabbar();
+        }
+      });
+      row.appendChild(nameInput);
+
+      var delBtn = document.createElement("button");
+      delBtn.className = "tabmgr-del";
+      delBtn.textContent = "🗑";
+      delBtn.disabled = state.tabs.length <= 1;
+      delBtn.style.opacity = state.tabs.length <= 1 ? "0.3" : "1";
+      delBtn.addEventListener("click", function(){
+        if(state.tabs.length <= 1) return;
+        var dishCount = tab.dishes.length;
+        var msg = dishCount > 0
+          ? '「' + tab.name + '」タブを削除しますか？中の' + dishCount + '件の料理も削除されます。'
+          : '「' + tab.name + '」タブを削除しますか？';
+        if(!confirm(msg)) return;
+        var wasActive = state.activeTabId === tab.id;
+        state.tabs = state.tabs.filter(function(t){ return t.id !== tab.id; });
+        if(wasActive) state.activeTabId = state.tabs[0].id;
+        saveState();
+        renderTabmgrList();
+        renderTabbar();
+        renderDishList();
+      });
+      row.appendChild(delBtn);
+
+      tabmgrListEl.appendChild(row);
+    });
+  }
+
+  function moveTab(fromIdx, toIdx){
+    if(toIdx < 0 || toIdx >= state.tabs.length) return;
+    var arr = state.tabs;
+    var item = arr.splice(fromIdx, 1)[0];
+    arr.splice(toIdx, 0, item);
+    saveState();
+    renderTabmgrList();
+    renderTabbar();
+  }
+
+  addTabBtn.addEventListener("click", function(){
+    var name = newTabNameInput.value.trim();
+    if(!name) { newTabNameInput.focus(); return; }
+    var newTab = { id: uid(), name: name, dishes: [] };
+    state.tabs.push(newTab);
+    state.activeTabId = newTab.id;
+    newTabNameInput.value = "";
+    saveState();
+    renderTabmgrList();
+    renderTabbar();
+    renderDishList();
+  });
+  newTabNameInput.addEventListener("keydown", function(e){
+    if(e.key === "Enter"){ e.preventDefault(); addTabBtn.click(); }
+  });
+
+  openTabManagerBtn.addEventListener("click", openTabModal);
+  closeTabModalBtn.addEventListener("click", closeTabModal);
+  closeTabModalBtn2.addEventListener("click", closeTabModal);
+  tabModalOverlay.addEventListener("click", function(e){ if(e.target === tabModalOverlay) closeTabModal(); });
+
+  // ---------- init ----------
+  renderTabbar();
+  renderDishList();
+})();
+</script>
+</body>
+</html>
